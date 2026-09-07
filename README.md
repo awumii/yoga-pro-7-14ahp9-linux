@@ -81,6 +81,9 @@ ACPI: DSDT 0x0000000077097000 013E88 (v02 LENOVO CB-01    00000002 INTL 20251212
 Copy them from `modprobe.d` to `/etc/modprobe.d/`
 
 # Additional notes
+### ⚠️⚠️ DISABLE MICROSOFT PLUTON IN BIOS ⚠️⚠️
+Exactly what it says. This laptop does NOT implement traditional AMD fTPM, there is only Pluton TPM 2.0 (MSFT0200), it does not work, it's not supported by Linux (as of 7.0), and will throw a shit ton of errors on startup. Just disable it, it's completely broken.
+
 ### Error on USB-C connector
 When plugging or unplugging a USB-C charger, you will get this error spam:
 ```
