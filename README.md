@@ -3,14 +3,15 @@ This repository contains my patches, drivers and other resources useful for thos
 My model is specifically a Yoga Pro 7 14AHP9 with AMD Ryzen 7 8845HS, RTX 3050 6GB and MEDIATEK MT7922 802.11ax.  
 It works well out of the box, but these tweaks can improve the experience.  
 
-📌 **The Goal:** Get rid of all errors in dmesg, even those that seem harmless. Apply all patches here if you want a clean log, or just apply those patches that fix actual issues.
-
 ## Fixes included in this repository
-* Patched **ideapad-laptop** (ideadpad_acpi) driver:
+* **Fixed TPM 2.0**
+  * There is no option in the UEFI to switch to the classic AMD fTPM 2.0, there is only Microsoft Pluton, but it's broken because the ACPI tables on this laptop are horrible. The only option to get TPM 2.0 working on this device is to use a patched ACPI table.
+    * `acpi/tpm2_pluton.aml` is the precompiled table. Look below on how to install them.
+* **Patched ideapad-laptop (ideadpad_acpi) driver:**
   * Fixes charging mode issues such as `ideapad_acpi VPC2004:00: unexpected charge_types: both [Fast] and [Long_Life] are enabled`
   * Fixes keyboard backlight reporting to udev
   * Adds support for `Auto` keyboard backlight mode (this is not supported by userspace tools like KDE PowerDevil and will show as "High" brightness)
-* Patched ACPI DSDT Table
+* **Patched ACPI DSDT Tables**
   * Fixed: ACPI Error spam while booting, charging, and resuming from sleep, this potentially fixes some issues.
     ```
     ACPI BIOS Error (bug): AE_AML_PACKAGE_LIMIT, Index (0x000000001) is beyond end of object (length 0x1) (20260408/exoparg2-393)
@@ -29,13 +30,7 @@ It works well out of the box, but these tweaks can improve the experience.
     NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Invalid data passed [NV_ERR_INVALID_DATA] (0x00000025) returned from PlatformRequestHandler failed to get platform power mode from SBIOS @ platform_request_handler_ctrl.c:2117
     NVRM: rm_power_source_change_event: rm_power_source_change_event: Failed to handle Power Source change event, status=0x11 
     ```
-* Fixed this error by blacklisting this specific driver, it's not supposed to be used on this laptop and the error is purely cosmetical
-  ```
-  lenovo_wmi_gamezone 887B54E3-DDDC-4B2C-8B88-68A26A8835D0-3: platform_profile probe failed 
-  ```
-* NVIDIA tweaks:
-  * Forked driver with some additional fixes: https://github.com/awumii/open-gpu-kernel-modules
-  * [FORK] Fixes this error message when waking from sleep: `NVRM: RmHandleDNotifierEvent: RmHandleDNotifierEvent: Failed to handle ACPI D-Notifier event, status=0x11`
+* **NVIDIA tweaks**:
   * Long delay when resuming from sleep, and other issues related to sleep and hibernate
     * Run `sudo systemctl enable --now nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service`
     * Inside this repository, run `sudo ./fix-nvidia-freeze.sh` (make sure the file is executable)
@@ -44,9 +39,14 @@ It works well out of the box, but these tweaks can improve the experience.
     * Adjust the power profile in the panel of KDE/GNOME, or use `powerprofilesctl`, now the nvidia dGPU power limit will be adjusted accordingly to your selected power-profile, bypassing the stock limit of 35W, up to 65W (prepare the charger, also it gets REALLY loud)
   * Keeping the Nvidia GPU powered off when not needed:
     * GPU autosuspend works well on the latest proprietary drivers, but userspace programs can unnecessarily wake up the GPU.
-    * If you use MangoHud, but want to play games on the Radeon iGPU without keeping the Nvidia GPU powered on, you need my MangoHud fork: https://github.com/awumii/MangoHud
-    * When a Vulkan context is created, it will wake up the Nvidia GPU even if it only creates a device for AMD Radeon. To workaround this, set this env variable in your `/etc/environment`: `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json`. If you want to run a Vulkan game/program with Nvidia, explicitly set `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json`
-    
+    * I recommend using Cardwire with "Smart" mode: https://github.com/OpenGamingCollective/cardwire
+  * Forked driver with some additional fixes: https://github.com/awumii/open-gpu-kernel-modules
+    * **Currently outdated, upstream driver seems stable after recent updates**
+
+* Fixed this error by blacklisting this specific driver, it's not supposed to be used on this laptop and the error is purely cosmetical
+  ```
+  lenovo_wmi_gamezone 887B54E3-DDDC-4B2C-8B88-68A26A8835D0-3: platform_profile probe failed 
+  ```
 ## Installation
 ### Patched ideapad-laptop driver
 You can include the patched driver in your custom kernel, or use DKMS. I couldn't find any good guide on how to use DKMS without a package manager. 
@@ -81,9 +81,6 @@ ACPI: DSDT 0x0000000077097000 013E88 (v02 LENOVO CB-01    00000002 INTL 20251212
 Copy them from `modprobe.d` to `/etc/modprobe.d/`
 
 # Additional notes
-### ⚠️⚠️ DISABLE MICROSOFT PLUTON IN BIOS ⚠️⚠️
-Exactly what it says. This laptop does NOT implement traditional AMD fTPM, there is only Pluton TPM 2.0 (MSFT0200), it does not work, it's not supported by Linux (as of 7.0), and will throw a shit ton of errors on startup. Just disable it, it's completely broken.
-
 ### Error on USB-C connector
 When plugging or unplugging a USB-C charger, you will get this error spam:
 ```
